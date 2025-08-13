@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Walk Tracker</title>
+<style>
+  body { font-family: Arial, sans-serif; text-align: center; background: #f0f4f8; margin: 0; padding: 20px; }
+  h1 { color: #333; }
+  .stat { font-size: 1.4em; margin: 10px 0; }
+  button { padding: 10px 20px; margin: 10px; font-size: 1.1em; cursor: pointer; border: none; border-radius: 6px; }
+  #startBtn { background: #28a745; color: white; }
+  #stopBtn { background: #dc3545; color: white; }
+  input { padding: 5px; font-size: 1em; margin: 5px; }
+</style>
+</head>
+<body>
+<h1>Walk Tracker</h1>
+<div>
+  <label>Height (cm): <input type="number" id="heightInput" value="170"></label>
+  <label>Weight (kg): <input type="number" id="weightInput" value="70"></label>
+</div>
+<div class="stat">Steps: <span id="steps">0</span></div>
+<div class="stat">Time: <span id="time">0:00</span></div>
+<div class="stat">Distance: <span id="distance">0.00</span> km</div>
+<div class="stat">Calories: <span id="calories">0</span> kcal</div>
+<div>
+  <button id="startBtn">Start</button>
+  <button id="stopBtn" disabled>Stop</button>
+</div>
+<script>
+let steps = 0, startTime, timerInterval;
+let listening = false;
+
+function updateDisplay() {
+  document.getElementById('steps').textContent = steps;
+  let elapsed = Math.floor((Date.now() - startTime) / 1000);
+  let min = Math.floor(elapsed / 60);
+  let sec = elapsed % 60;
+  document.getElementById('time').textContent = `${min}:${sec.toString().padStart(2,'0')}`;
+
+  let height = parseFloat(document.getElementById('heightInput').value);
+  let weight = parseFloat(document.getElementById('weightInput').value);
+  let stride = height * 0.415 / 100; // meters
+  let distance = (steps * stride) / 1000; // km
+  document.getElementById('distance').textContent = distance.toFixed(2);
+
+  let calories = steps * (weight * 0.0005);
+  document.getElementById('calories').textContent = calories.toFixed(1);
+}
+
+function startTracking() {
+  if (listening) return;
+  steps = 0;
+  startTime = Date.now();
+  timerInterval = setInterval(updateDisplay, 1000);
+  listening = true;
+
+  if (typeof DeviceMotionEvent.requestPermission === 'function') {
+    DeviceMotionEvent.requestPermission().then(response => {
+      if (response === 'granted') {
+        window.addEventListener('devicemotion', motionHandler);
+      } else {
+        alert('Motion permission denied');
+      }
+    });
+  } else {
+    window.addEventListener('devicemotion', motionHandler);
+  }
+
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('stopBtn').disabled = false;
+}
+
+function stopTracking() {
+  listening = false;
+  clearInterval(timerInterval);
+  window.removeEventListener('devicemotion', motionHandler);
+  document.getElementById('startBtn').disabled = false;
+  document.getElementById('stopBtn').disabled = true;
+}
+
+let lastAccel = {x:0,y:0,z:0};
+function motionHandler(event) {
+  let accel = event.accelerationIncludingGravity;
+  let diff = Math.abs(accel.x - lastAccel.x) + Math.abs(accel.y - lastAccel.y) + Math.abs(accel.z - lastAccel.z);
+  if (diff > 2) { // sensitivity
+    steps++;
+    updateDisplay();
+  }
+  lastAccel = accel;
+}
+
+document.getElementById('startBtn').addEventListener('click', startTracking);
+document.getElementById('stopBtn').addEventListener('click', stopTracking);
+</script>
+</body>
+</html>
